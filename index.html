@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>UpCareer Assistant · 職涯導航助手</title>
+<script src="https://cdn.jsdelivr.net/npm/opencc-js@1.0.5/dist/umd/full.js"></script>
+<style>
+  :root{
+    --teal:#00b3ac;
+    --teal-dark:#018a85;
+    --teal-light:#e6fbfa;
+    --pink:#ff2c8c;
+    --yellow:#ffe98d;
+    --ink:#1f2d3d;
+    --grey:#6b7785;
+    --bg:#f4fbfb;
+    --bot-bubble:#ffffff;
+    --user-bubble:#00b3ac;
+    --radius:16px;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    font-family:-apple-system,"Segoe UI","PingFang TC","Noto Sans TC","Microsoft JhengHei",Arial,sans-serif;
+    background:linear-gradient(135deg,var(--teal-light) 0%, #ffffff 60%);
+    color:var(--ink);
+    height:100vh;
+    display:flex;
+    flex-direction:column;
+  }
+  header{
+    background:linear-gradient(120deg,var(--teal),var(--teal-dark));
+    color:#fff;
+    padding:14px 18px;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    box-shadow:0 2px 10px rgba(0,0,0,0.08);
+    flex-shrink:0;
+  }
+  .brand{display:flex;align-items:center;gap:10px;}
+  .brand-logo{
+    width:38px;height:38px;border-radius:10px;
+    background:rgba(255,255,255,0.18);
+    display:flex;align-items:center;justify-content:center;
+    font-weight:800;font-size:18px;
+  }
+  .brand-text h1{font-size:16px;margin:0;line-height:1.2;}
+  .brand-text p{font-size:11px;margin:0;opacity:0.85;}
+  .lang-switch{display:flex;gap:6px;}
+  .lang-switch button{
+    border:1px solid rgba(255,255,255,0.5);
+    background:rgba(255,255,255,0.12);
+    color:#fff;
+    border-radius:20px;
+    padding:5px 12px;
+    font-size:12px;
+    cursor:pointer;
+    transition:0.15s;
+  }
+  .lang-switch button.active{
+    background:#fff;
+    color:var(--teal-dark);
+    font-weight:700;
+    border-color:#fff;
+  }
+  #chat{
+    flex:1;
+    overflow-y:auto;
+    padding:16px;
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+  }
+  .msg{
+    max-width:82%;
+    padding:11px 14px;
+    border-radius:var(--radius);
+    line-height:1.55;
+    font-size:14px;
+    white-space:pre-wrap;
+    box-shadow:0 1px 3px rgba(0,0,0,0.06);
+    animation:pop 0.18s ease-out;
+  }
+  @keyframes pop{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:translateY(0);}}
+  .msg.bot{
+    background:var(--bot-bubble);
+    border:1px solid #eef2f2;
+    align-self:flex-start;
+    border-bottom-left-radius:4px;
+  }
+  .msg.user{
+    background:var(--user-bubble);
+    color:#fff;
+    align-self:flex-end;
+    border-bottom-right-radius:4px;
+  }
+  .msg.bot b{color:var(--teal-dark);}
+  .chips{
+    display:flex;
+    flex-wrap:wrap;
+    gap:8px;
+    padding:2px 4px 8px;
+  }
+  .chip{
+    background:#fff;
+    border:1px solid var(--teal);
+    color:var(--teal-dark);
+    border-radius:20px;
+    padding:7px 13px;
+    font-size:12.5px;
+    cursor:pointer;
+    transition:0.15s;
+    font-weight:600;
+  }
+  .chip:hover{background:var(--teal);color:#fff;}
+  .chip.alt{border-color:var(--pink);color:var(--pink);}
+  .chip.alt:hover{background:var(--pink);color:#fff;}
+  footer{
+    flex-shrink:0;
+    border-top:1px solid #e3eeee;
+    background:#fff;
+    padding:10px 12px;
+    display:flex;
+    gap:8px;
+    align-items:center;
+  }
+  #userInput{
+    flex:1;
+    border:1px solid #d8e6e6;
+    border-radius:22px;
+    padding:11px 16px;
+    font-size:14px;
+    outline:none;
+    font-family:inherit;
+  }
+  #userInput:focus{border-color:var(--teal);}
+  #sendBtn{
+    background:var(--teal);
+    color:#fff;
+    border:none;
+    border-radius:50%;
+    width:42px;height:42px;
+    font-size:18px;
+    cursor:pointer;
+    flex-shrink:0;
+    display:flex;align-items:center;justify-content:center;
+    transition:0.15s;
+  }
+  #sendBtn:hover{background:var(--teal-dark);}
+  .disclaimer{
+    text-align:center;
+    font-size:10.5px;
+    color:var(--grey);
+    padding:4px 10px 0;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="brand-logo">UC</div>
+    <div class="brand-text">
+      <h1 id="brandTitle">UpCareer Assistant</h1>
+      <p id="brandTagline">Career Gamulation for Neurodiversity</p>
+    </div>
+  </div>
+  <div class="lang-switch">
+    <button data-lang="en" class="active">EN</button>
+    <button data-lang="hant">繁中</button>
+    <button data-lang="hans">简中</button>
+  </div>
+</header>
+
+<div id="chat"></div>
+<div class="disclaimer" id="disclaimer"></div>
+
+<footer>
+  <input type="text" id="userInput" placeholder="Type your question, or tap a topic above..." />
+  <button id="sendBtn">➤</button>
+</footer>
+
+<script>
+/* =========================================================
+   UpCareer Assistant — demo / showcase chatbot
+   Single-file, topic-matching FAQ bot. No external AI calls.
+   English content is primary; Traditional Chinese is authored
+   separately; Simplified Chinese is generated at runtime from
+   Traditional Chinese via OpenCC (falls back to Traditional if
+   OpenCC fails to load, e.g. offline).
+   ========================================================= */
+
+// ---------- OpenCC setup (Traditional <-> Simplified) ----------
+let t2sConverter = null;
+let s2tConverter = null;
+try {
+  if (window.OpenCC && typeof window.OpenCC.Converter === 'function') {
+    const c1 = OpenCC.Converter({ from: 'hk', to: 'cn' });
+    const c2 = OpenCC.Converter({ from: 'cn', to: 'hk' });
+    if (typeof c1 === 'function') t2sConverter = c1;
+    else if (c1 && typeof c1.then === 'function') c1.then(f => t2sConverter = f);
+    if (typeof c2 === 'function') s2tConverter = c2;
+    else if (c2 && typeof c2.then === 'function') c2.then(f => s2tConverter = f);
+  }
+} catch (e) { /* OpenCC unavailable — Simplified will fall back to Traditional text */ }
+
+function toSimplified(text) {
+  if (t2sConverter) { try { return t2sConverter(text); } catch (e) { return text; } }
+  return text;
+}
+function toTraditionalForMatching(text) {
+  if (s2tConverter) { try { return s2tConverter(text); } catch (e) { return text; } }
+  return text;
+}
+
+// ---------- UI text ----------
+const UI = {
+  en: {
+    title: "UpCareer Assistant",
+    tagline: "Career Gamulation for Neurodiversity",
+    placeholder: "Type your question, or tap a topic above...",
+    disclaimer: "Demo chatbot for UpCareer showcase purposes only. Not affiliated with medical or diagnostic services.",
+    greeting: "👋 Hi! I'm the UpCareer Assistant. I can tell you all about the UpCareer project — our vision, the science behind our assessment framework, our games, and the team and partners behind it. What would you like to explore?",
+    categories: [
+      { id: "cat_about", label: "🌱 About UpCareer" },
+      { id: "cat_tech", label: "🤖 Gamification & AI" },
+      { id: "cat_framework", label: "📊 Assessment Framework" },
+      { id: "cat_games", label: "🎮 The Games" },
+      { id: "cat_partners", label: "🤝 Team & Partners" },
+      { id: "cat_impact", label: "🌍 Social Impact" },
+      { id: "cat_contact", label: "📩 Get Involved" }
+    ],
+    backToMenu: "⬅ Main menu",
+    moreInCat: "More in this topic:",
+    fallback: "I can only help with questions about the UpCareer project itself — our vision, framework, games, team and partners. For anything about personal assessments, diagnoses, or general autism/neurodiversity support and vocational guidance, please talk to LoveXpress, our SEN domain partner.",
+    talkToLoveXpress: "💬 Talk to LoveXpress",
+    lxLink: "LoveXpress Foundation (愛傳遞慈善機構) — lovexpress.org",
+    chooseTopic: "Choose a topic below, or just type your question:"
+  },
+  hant: {
+    title: "UpCareer 助手",
+    tagline: "為神經多樣性打造的職涯遊戲化平台",
+    placeholder: "輸入您的問題，或點選上方主題...",
+    disclaimer: "此聊天機器人僅為 UpCareer 項目展示之用，並非醫療或診斷服務。",
+    greeting: "👋 你好！我是 UpCareer 助手。我可以為你介紹 UpCareer 項目的一切——我們的願景、評估框架背後的科學方法、我們開發的遊戲，以及項目背後的團隊與合作夥伴。你想了解什麼呢？",
+    categories: [
+      { id: "cat_about", label: "🌱 關於 UpCareer" },
+      { id: "cat_tech", label: "🤖 遊戲化與人工智能" },
+      { id: "cat_framework", label: "📊 評估框架" },
+      { id: "cat_games", label: "🎮 我們的遊戲" },
+      { id: "cat_partners", label: "🤝 團隊與合作夥伴" },
+      { id: "cat_impact", label: "🌍 社會影響" },
+      { id: "cat_contact", label: "📩 聯絡我們" }
+    ],
+    backToMenu: "⬅ 返回主選單",
+    moreInCat: "此主題的更多內容：",
+    fallback: "我只能回答關於 UpCareer 項目本身的問題——我們的願景、框架、遊戲、團隊及合作夥伴。如涉及個人評估、診斷，或一般自閉症／神經多樣性支援及職業培訓建議，請聯絡我們的 SEN 領域夥伴「愛傳遞」。",
+    talkToLoveXpress: "💬 聯絡愛傳遞 LoveXpress",
+    lxLink: "愛傳遞慈善機構 (LoveXpress Foundation) — lovexpress.org",
+    chooseTopic: "請從以下選擇主題，或直接輸入您的問題："
+  }
+};
+UI.hans = UI.hant; // generated at render time via toSimplified()
+
+// ---------- Topic data (English + Traditional Chinese) ----------
+// Each topic: id, category, en:{kw,q,a}, zh:{kw,q,a}
+const TOPICS = [
+{
+  id:"overview", category:"cat_about",
+  en:{kw:["what is upcareer","upcareer","about","overview","elevator pitch","intro","introduction","career gamulation"],
+    q:"What is UpCareer?",
+    a:"UpCareer — \"Career Gamulation for Neurodiversity\" — is an AI + gamification platform that helps neurodiverse young people (especially those on the autism spectrum / with SEN) in Hong Kong discover their real strengths and find jobs that genuinely fit them.\n\nIt combines four things:\n• Gamified Assessment — immersive game scenarios (\"Gamulation\" = Game + Simulation) that capture authentic behaviour\n• AI Career Matching — co-developed with HKUST, matching capability profiles to a real job database\n• Virtual & In-person Training — skill-building delivered through LoveXpress's social enterprises\n• Ongoing Support — continuous reports and guidance for users, families and organisations\n\nIt's built by a consortium of LoveXpress Foundation, Redmer Productions / RedmerU Hong Kong, Almas Insight, and HKUST — ask me about any of them!"},
+  zh:{kw:["什麼是upcareer","upcareer是什麼","關於upcareer","簡介","概覽","職涯遊戲化","什么是upcareer"],
+    q:"什麼是 UpCareer？",
+    a:"UpCareer——「職涯遊戲化 (Career Gamulation) 平台」——是一個結合人工智能與遊戲化的平台，幫助香港的神經多樣性青年（特別是自閉症／SEN 人士）發掘真正的強項，找到適合自己的工作。\n\n平台由四大支柱組成：\n• 遊戲化測評——透過沉浸式遊戲情境（「Gamulation」= Game + Simulation）捕捉真實行為數據\n• AI 職涯配對——與香港科技大學共同研發，將能力檔案與真實職位資料庫配對\n• 線上及線下培訓——透過愛傳遞旗下社企提供技能訓練\n• 持續支援——為使用者、家庭及機構提供持續的報告與指導\n\n項目由「愛傳遞基金會」、「Redmer Productions / RedmerU Hong Kong」、「Almas Insight」及「香港科技大學」共同組成的團隊打造——歡迎詢問任何一個夥伴的詳情！"}
+},
+{
+  id:"problem", category:"cat_about",
+  en:{kw:["why","problem","why the idea","why do this","unemployment","statistics","autism rate","job mismatch","why upcareer exists"],
+    q:"Why did UpCareer start? What problem are you solving?",
+    a:"UpCareer was born from over a decade of frontline autism service experience. The team saw a deep-rooted contradiction: support is concentrated at diagnosis, therapy and school — but once a neurodiverse young person enters the workforce, support largely disappears.\n\nThe result is a high rate of job mismatch at first employment. These individuals aren't lacking ability — they've simply never had a systematic way to understand their own strengths, work preferences, and how different job environments fit them.\n\nThe numbers are stark:\n• 71% unemployment rate among autistic adults globally (Spectroomz, 2022)\n• Hong Kong has 372 autistic individuals per 10,000 children — the highest rate in the world (Statista, 2020)\n• Years of NGO/training-centre service data remain untapped for career guidance\n\nUpCareer steps in before the career decision is made — not after."},
+  zh:{kw:["為什麼","問題","為何成立","失業率","自閉症比例","職位錯配","为什么","为何"],
+    q:"UpCareer 是為了解決什麼問題而成立的？",
+    a:"UpCareer 源於團隊超過十年的自閉症前線服務經驗。我們發現一個根本矛盾：社會的支援資源大多集中在診斷、治療及特殊教育階段，但當神經多樣性青年踏入職場後，支援卻幾乎完全消失。\n\n結果是首次就業的職位錯配率非常高。這些青年並非缺乏能力，只是從未有系統化的方法去了解自己的強項、工作偏好，以及不同工作環境是否適合自己。\n\n數據令人關注：\n• 全球自閉症成年人失業率高達 71%（Spectroomz, 2022）\n• 香港每 10,000 名兒童中有 372 人患有自閉症，比例全球最高（Statista, 2020）\n• 多年來 NGO 及培訓機構積累的服務數據從未被善用於職涯指導\n\nUpCareer 致力於在職涯決定作出之前介入，而非事後補救。"}
+},
+{
+  id:"vision", category:"cat_about",
+  en:{kw:["vision","mission","goal","purpose","what do you believe"],
+    q:"What is UpCareer's vision?",
+    a:"\"To bridge the gap between neurodiverse talent and meaningful employment — unlocking the full potential of this extraordinary community, and driving lasting, positive change across society.\"\n\nWe believe every neurodiverse individual has unique talents — the current workforce assessment system simply hasn't been built to identify and connect those strengths. Through personalised, data-driven career planning, we want every person to enter the workforce understanding three things: their own capability strengths and traits, the real demands of the career they aspire to, and the degree of fit between the two — plus the areas to develop.\n\nThis is about more than finding a job — it's about opening a sustainable, meaningful career path for every individual."},
+  zh:{kw:["願景","使命","目標","宗旨","愿景","使命"],
+    q:"UpCareer 的願景是什麼？",
+    a:"「搭建神經多樣性人才與有意義就業機會之間的橋樑——釋放這個充滿才華社群的無限潛力，並推動全社會實現長遠且正向的改變。」\n\n我們相信每位神經多樣性人士都擁有獨特的才能，只是現有的職場評估系統未能有效識別並連結這些優勢。透過個人化、數據驅動的職涯規劃，我們希望每個人投入職場前，都能清楚了解三件事：自身的能力強項與特質、心目中職業的真實需求，以及兩者之間的契合程度與待發展的領域。\n\n這不只是找到一份工作，而是為每個人開啟一條可持續、有意義的職涯道路。"}
+},
+{
+  id:"four_pillars", category:"cat_about",
+  en:{kw:["pillars","four pillars","core pillars","how does it work","platform structure","components"],
+    q:"What are the core pillars of the UpCareer platform?",
+    a:"The platform is built around four core pillars:\n\n1. Gamified Assessment — immersive game scenarios capture authentic user behaviour and generate personalised career capability reports.\n2. AI Career Matching — personal capability data is matched against a real job database through a self-learning AI model, continuously improving accuracy.\n3. Virtual & In-person Training — assessment results drive targeted skill-building programmes covering independent living skills, workplace social skills, and industry knowledge.\n4. Ongoing Support — users, families, and support organisations receive continuous personalised reports and guidance, well beyond the first job."},
+  zh:{kw:["四大支柱","平台結構","運作方式","平台如何運作","四大支柱","平台结构"],
+    q:"UpCareer 平台的四大支柱是什麼？",
+    a:"平台建基於四大支柱：\n\n1. 遊戲化測評——透過沉浸式遊戲情境捕捉真實使用者行為，生成個人化職涯能力報告。\n2. AI 職涯配對——透過自我學習的 AI 模型，將個人能力數據與真實職位資料庫配對，並持續提升準確度。\n3. 線上及線下培訓——根據測評結果，提供針對性的技能培訓，涵蓋獨立生活技能、職場社交技能及行業知識。\n4. 持續支援——為使用者、家庭及支援機構提供持續的個人化報告與指導，遠超首次就業階段。"}
+},
+{
+  id:"gamulation", category:"cat_tech",
+  en:{kw:["gamulation","gamification","why gamification","game simulation","what is gamulation","behavioural data"],
+    q:"What is \"Gamulation\" and why use gamification?",
+    a:"\"Gamulation\" = Game + Simulation. It combines game design with real workplace scenario simulation — users are fully immersed in the game experience while the system systematically collects capability data in the background.\n\nGamification has 20+ years of evidence behind it as one of the most accurate, scalable ways to collect behavioural data:\n• Authentic behaviour capture — every decision, response time, and error-handling approach is recorded; what's measured is actual behaviour, not self-reported intentions\n• Higher engagement — significantly reduces assessment anxiety, especially important for neurodiverse individuals\n• Data accuracy — quantifiable behavioural data is far more reliable than subjective questionnaires, and is well-suited as AI training data\n• Cost-effectiveness — far more scalable than VR/AR, practical for schools, training centres and employers"},
+  zh:{kw:["遊戲化","gamulation是什麼","為何用遊戲化","行為數據","什么是gamulation","游戏化"],
+    q:"什麼是「Gamulation」？為何採用遊戲化？",
+    a:"「Gamulation」= Game（遊戲）+ Simulation（模擬）。即結合遊戲設計原理與真實職場情境模擬——使用者沉浸於遊戲體驗中，系統同時在背後系統化地收集能力數據。\n\n遊戲化有超過 20 年的實證基礎，是收集行為數據最準確、最具規模化潛力的方法之一：\n• 真實行為捕捉——記錄每個決定、反應時間及處理錯誤的方式，量度的是真實行為而非自我陳述的意向\n• 提升參與度——大幅減低評估焦慮，對神經多樣性人士尤其重要\n• 數據準確性——量化的行為數據遠比主觀問卷可靠，亦更適合作為 AI 訓練數據\n• 高成本效益——比 VR/AR 更具規模化潛力，適合學校、培訓機構及僱主使用"}
+},
+{
+  id:"ai_system", category:"cat_tech",
+  en:{kw:["ai","artificial intelligence","ai system","hkust","talent genome","career matching","gap analysis","outcome feedback","self-learning model","machine learning"],
+    q:"How does the AI Career Recommendation System work?",
+    a:"UpCareer's AI is co-developed with HKUST's Department of Computer Science and Engineering (Prof. Raymond Chi-Wing Wong's team), under the PRP00425FX research programme. The AI performs four core functions:\n\n• Talent Genome Mapping — builds a comprehensive capability profile from skills, interests, sensory needs, work attitudes and soft-skill performance\n• Career Matching — matches the profile against a real job database across multiple dimensions\n• Gap Analysis — maps the distance between current capabilities and target career requirements, recommending training modules\n• Continuous Learning — the model self-adjusts as more data accumulates\n\nA key innovation is the Outcome Feedback Loop: the system tracks employment status, job retention, and career satisfaction over time, feeding real long-term success data back into the model. LoveXpress's existing records — 500+ service users including ~100 detailed successful employment cases — give the model a real historical foundation from day one."},
+  zh:{kw:["人工智能","ai系統","科大","香港科技大學","人才基因圖譜","職涯配對","差距分析","自學模型","人工智能系統","机器学习","人才基因图谱"],
+    q:"AI 職涯推薦系統是如何運作的？",
+    a:"UpCareer 的 AI 系統由香港科技大學計算機科學及工程學系（黃志榮教授團隊）共同研發，屬於 PRP00425FX 研究項目的一部分。AI 系統有四大核心功能：\n\n• 人才基因圖譜——透過分析技能、興趣、感官需求、工作態度及軟技能表現，建立全面的個人能力檔案\n• 職涯配對——將能力檔案與真實職位資料庫進行多維度配對\n• 差距分析——量度現有能力與目標職業要求之間的差距，並推薦相應培訓模組\n• 持續學習——隨著數據累積，模型會自我調整優化\n\n其中一項關鍵創新是「成效反饋循環」：系統會持續追蹤使用者的就業狀況、留任率及職涯滿意度，並將真實的長期成效數據回饋至模型。愛傳遞現有超過 500 名服務使用者的記錄（包括約 100 個詳細的成功就業案例）為模型提供了真實的歷史基礎。"}
+},
+{
+  id:"reports", category:"cat_tech",
+  en:{kw:["report","career report","sample report","what's in the report","personalised report","capability profile report"],
+    q:"What does a UpCareer career report look like?",
+    a:"The AI system generates a genuinely personalised career report covering five dimensions:\n\n• Personal Capability Profile — a visual picture of strengths and development areas across all six capability areas\n• Career Fit Analysis — a ranked list of suitable career directions and roles, with explanations for each match\n• Skill Gap Map — a precise breakdown of the distance to target-career requirements, with recommended training modules\n• Sensory & Environment Adaptation Guidance — workplace environment adjustment suggestions based on the user's sensory profile\n• Extended Reports for Families & Institutions — additional guidance and referral resources for parents, social workers and support organisations\n\nIt's a dynamic profile that evolves as the user keeps engaging, completes training, and as post-employment data comes in."},
+  zh:{kw:["報告","職涯報告","報告內容","樣本報告","個人報告","报告内容","职涯报告"],
+    q:"UpCareer 的職涯報告會包含什麼內容？",
+    a:"AI 系統會生成一份真正個人化的職涯報告，涵蓋五大維度：\n\n• 個人能力檔案——以視覺化方式呈現六大能力領域的強項與待發展之處\n• 職涯適配分析——按適合程度排列的職業方向及職位建議，並附配對原因說明\n• 技能差距地圖——精確分析與目標職業要求之間的差距，並推薦相應培訓模組\n• 感官及環境調適指引——根據使用者的感官處理特徵，提供職場環境調整建議\n• 家庭及機構延伸報告——為家長、社工及支援機構提供額外的指導與轉介資源\n\n這份報告並非一次性文件，會隨著使用者持續使用平台、完成更多培訓模組，以及就業後表現數據的累積而不斷更新。"}
+},
+{
+  id:"framework_overview", category:"cat_framework",
+  en:{kw:["framework","assessment framework","methodology","how is the framework built","autism crc","hong chi","iest","foundations"],
+    q:"What is the UpCareer assessment framework built on?",
+    a:"The framework wasn't built from scratch. It's grounded in two internationally recognised tools, enriched by additional methodology:\n\n• Autism CRC (Australia) — the Integrated Employment Success Tool (IEST), from the world's first national cooperative autism research effort, funded by the Australian Government's CRC Programme. Widely used across Australian employment support services.\n• Hong Chi Association (匡智會, Hong Kong) — founded 1960, one of Hong Kong's longest-established organisations serving people with intellectual disabilities; its General Employment Ability Assessment Tool covers work performance, attitudes, social skills and personal skills, grounded in decades of local practice.\n\nThis is then enriched by:\n• Almas Insight's soft-skills quantification methodology (how to measure work attitudes/personality scientifically and connect them to organisational cultural fit)\n• LoveXpress's frontline service experience and first-hand observations\n• Domain advisor review for scientific rigour, local applicability, and feasibility in gamified form\n\nAdditional academic instruments such as the IPIP-NEO (Big Five personality inventory) and the HERO (Hope-Efficacy-Resilience-Optimism) entrepreneurship-readiness model are used as supplementary inputs enriching the personality and attitude profiling.\n\nThe result: 6 capability areas (24 sub-capabilities) + 8 work attitudes = 32 measurable dimensions in total."},
+  zh:{kw:["框架","評估框架","方法論","框架基礎","匡智會","autism crc","iest","评估框架","方法论","框架基础","匡智会"],
+    q:"UpCareer 的評估框架建基於什麼？",
+    a:"這個框架並非從零開始，而是建基於兩個國際認可的工具，再加以強化：\n\n• Autism CRC（澳洲自閉症合作研究中心）——「整合就業成功工具」(IEST)，來自全球首個國家級自閉症合作研究機構，由澳洲政府 CRC 計劃資助，廣泛應用於澳洲的就業支援服務。\n• 匡智會（香港）——成立於 1960 年，是香港歷史最悠久的智障人士服務機構之一；其「一般就業能力評估工具」涵蓋工作表現、工作態度、社交技巧及個人技能，建基於數十年本地服務經驗。\n\n再加上以下強化元素：\n• Almas Insight 的軟技能量化方法論（科學地量度工作態度／個性，並連結至機構文化適配）\n• 愛傳遞的前線服務經驗及第一手觀察\n• 領域顧問審核，確保框架在科學嚴謹性、本地適用性及遊戲化可行性三方面達標\n\n此外，亦會採用 IPIP-NEO（五大性格特質量表）及 HERO（希望-效能-韌性-樂觀）創業準備度模型等學術工具，作為個性與態度評估的補充依據。\n\n最終框架包含：6 大能力領域（24 項子能力）+ 8 項工作態度 = 共 32 個可量度維度。"}
+},
+{
+  id:"framework_capabilities", category:"cat_framework",
+  en:{kw:["six capability","6 capability areas","24 sub-capabilities","capability areas","capability table","what do you measure"],
+    q:"What are the 6 capability areas and 24 sub-capabilities?",
+    a:"Each of the six capability areas has four sub-capabilities — 24 measurable dimensions in total. Every dimension is assessed through specifically designed gamified scenarios, not questionnaires or interviews:\n\nI. Work Environment — Enjoys outdoor work / Likes routine tasks / Adapts to changes / Tidiness\nII. Teamwork & Independence — Teamwork / Solo work / Decision making / Communication skills\nIII. Physical Capabilities — Strong physical skills / Enjoys hands-on field work / Environment endurance / Body coordination\nIV. Work Competence (Animals & Plant Care) — Loves plants and fish / Understands life cycle / Persistence / Passionate\nV. Cognitive Tasks — Problem-solving skills / Learning ability / Observant / Critical thinking skills\nVI. Detail-Oriented Tasks — Attention to detail / Patience / Accuracy / Discipline\n\nEach dimension has clear behavioural indicators and a gamified scoring mechanism that captures authentic responses."},
+  zh:{kw:["六大能力","24項子能力","能力領域","能力表","評估什麼","六大能力领域","24项子能力","评估什么"],
+    q:"6 大能力領域及 24 項子能力是什麼？",
+    a:"六大能力領域，每個領域下設四項子能力，共 24 個可量度維度。每個維度均透過專門設計的遊戲化情境進行評估，而非問卷或面談：\n\nI. 工作環境——喜歡戶外工作 / 喜歡常規任務 / 適應變化 / 整潔程度\nII. 團隊合作與獨立性——團隊合作 / 獨立工作 / 決策能力 / 溝通技巧\nIII. 體能能力——體能良好 / 喜歡實地戶外工作 / 環境耐受度 / 身體協調\nIV. 工作能力（動植物照顧）——喜愛植物與魚類 / 了解生命週期 / 堅持力 / 熱情\nV. 認知任務——解難能力 / 學習能力 / 觀察力 / 批判思考能力\nVI. 細心任務——專注細節 / 耐性 / 準確度 / 自律性\n\n每個維度均有明確的行為指標及遊戲化評分機制，捕捉真實反應。"}
+},
+{
+  id:"framework_attitudes", category:"cat_framework",
+  en:{kw:["work attitudes","eight attitudes","8 attitudes","attitude dimensions","calm","empathy","diligence","punctuality"],
+    q:"What are the 8 work attitudes UpCareer measures?",
+    a:"Work attitudes aren't a standalone module — they're continuously recorded across the entire gamified assessment, captured from choices and reactions in every situation:\n\n• Calm — emotional stability under pressure or in unexpected situations\n• Empathy — sensing and responding to others' feelings with genuine care\n• Diligence — thorough, consistent quality even on repetitive tasks\n• Willing to Learn — embracing new knowledge, skills and feedback\n• Punctuality — arriving and completing tasks on time\n• Responsibility — owning one's work and actions, including mistakes\n• Flexibility — adapting to changes in work arrangements\n• Proactiveness — identifying issues and taking action without waiting for instructions\n\nThese eight attitudes are the non-technical factors most strongly linked to long-term workplace stability for neurodiverse individuals."},
+  zh:{kw:["工作態度","八項態度","8項工作態度","態度維度","冷靜","同理心","勤奮","守時","工作态度","八项态度","态度维度"],
+    q:"UpCareer 評估的 8 項工作態度是什麼？",
+    a:"工作態度並非獨立評估模組，而是在整個遊戲化測評過程中持續記錄，透過使用者在各種情境下的選擇與反應累積而成：\n\n• 冷靜——在壓力或突發情況下保持情緒穩定\n• 同理心——能感知並真誠回應他人的情感\n• 勤奮——即使任務重複，仍能保持一致的工作品質\n• 樂於學習——積極接受新知識、技能及反饋\n• 守時——按時到達及完成工作任務\n• 責任感——對自己的工作及行為負責，包括承認錯誤\n• 靈活性——適應工作安排的變化\n• 主動性——不等待指示，主動識別問題並採取行動\n\n這八項態度是最能預測神經多樣性人士長期職場穩定性的非技術因素。"}
+},
+{
+  id:"framework_delivery", category:"cat_framework",
+  en:{kw:["how is it delivered","gamified delivery","assessment method","game scenarios per capability","how do you measure it in game"],
+    q:"How does gameplay actually deliver each assessment area?",
+    a:"Capability Area → Gamified Assessment Method → Key Success Indicators\n\n• Work Environment → Interactive situation choices (indoor/outdoor preference), weather adaptation scenarios, task routine simulations → Environmental adaptability, preference consistency\n• Teamwork & Independence → Multiplayer collaboration games, communication role-plays, independent decision-making scenarios → Collaboration quality, communication clarity, decision efficiency\n• Physical Capabilities → Physical task simulations, environment endurance scenarios, motor coordination interactions → Task completion rate, physical adaptation\n• Work Competence → Plant/fish care simulations, life-cycle knowledge tests, emergency response → Care accuracy, passion & persistence\n• Cognitive Tasks → Logic puzzles, dynamic rule-change scenarios, learning-new-procedure modules → Problem-solving efficiency, observational acuity, learning speed\n• Detail-Oriented Tasks → Label verification, packaging procedures, error-identification interactions → Accuracy, patience, discipline\n• Attitudes (all 8) → Continuous behavioural recording across all scenarios — punctuality sims, flexibility challenges, pressure situations → Attitude consistency, initiative, emotional stability"},
+  zh:{kw:["如何透過遊戲評估","遊戲評估方法","評估方式","遊戲場景","如何在遊戲中評估","如何透过游戏评估","游戏评估方法"],
+    q:"遊戲是如何實際進行各項評估的？",
+    a:"能力領域 → 遊戲化評估方法 → 關鍵成功指標\n\n• 工作環境 → 室內/戶外偏好互動情境、天氣適應場景、常規任務模擬 → 環境適應力、偏好一致性\n• 團隊合作與獨立性 → 多人協作遊戲、溝通角色扮演、獨立決策情境 → 協作品質、溝通清晰度、決策效率\n• 體能能力 → 體能任務模擬、環境耐受度場景、動作協調互動 → 任務完成率、體能適應表現\n• 工作能力 → 植物／魚類照顧模擬、生命週期知識測試、緊急情況應對 → 照顧準確度、熱情與堅持力\n• 認知任務 → 邏輯謎題、規則動態變化場景、新流程學習模組 → 解難效率、觀察敏銳度、學習速度\n• 細心任務 → 標籤核對、包裝流程、錯誤識別互動 → 準確度、耐性、自律性\n• 八項工作態度 → 在所有遊戲情境中持續記錄行為——包括守時模擬、靈活性挑戰、壓力情境 → 態度一致性、主動性、情緒穩定性"}
+},
+{
+  id:"framework_distinctive", category:"cat_framework",
+  en:{kw:["what makes it different","distinctive","unique framework","why is your framework better","compared to other tools"],
+    q:"What makes UpCareer's framework distinctive?",
+    a:"Most career assessment tools are designed for the general workforce or rely heavily on self-reported data. UpCareer's framework stands apart in five ways:\n\n• Purpose-built for neurodiverse individuals — every scenario and indicator is adapted specifically for autistic and other neurodiverse individuals, not retrofitted from a general-purpose tool\n• Behaviour-first measurement — captures what people actually do, not what they say they'd do\n• Cross-cultural validation — draws on both Australian (Autism CRC) and Hong Kong (Hong Chi Association) evidence-based tools\n• Equal weight to soft skills and attitudes — the dimensions that most strongly predict long-term workplace stability, and that traditional assessments often underweigh\n• Multi-source integration, continuously evolving — built on combined expertise of four organisations, and improves over time as real outcome data feeds back into the model"},
+  zh:{kw:["有何不同","獨特之處","框架特色","為何比其他工具更好","与其他工具比较","独特之处","框架特色"],
+    q:"UpCareer 的框架有何獨特之處？",
+    a:"市面上大多數職涯評估工具是為一般勞動人口設計，或高度依賴自我陳述數據。UpCareer 的框架在五方面有所不同：\n\n• 專為神經多樣性人士設計——每個情境及指標均專門針對自閉症及其他神經多樣性人士調整，並非從通用工具改裝而成\n• 以行為為先——量度的是實際行為，而非自我陳述的意向\n• 跨文化驗證——同時參考澳洲（Autism CRC）及香港（匡智會）的循證工具\n• 軟技能與態度同等重要——這些維度最能預測長期職場穩定性，卻常被傳統評估忽視\n• 多方整合、持續進化——建基於四個機構的綜合專長，並隨著真實成效數據回饋而不斷優化"}
+},
+{
+  id:"farm_game", category:"cat_games",
+  en:{kw:["farm game","how to play","gameplay","green skies game","aquaponics game","keith","first game","modern farming game"],
+    q:"How do you play The Farm Game?",
+    a:"The Farm Game (\"Farm Assistant\") is UpCareer's flagship, most-developed title — a Modern Farming / aquaponics simulation modelled on our real partner farm, Green Skies Hong Kong.\n\nThe game has 6 sections plus an intro and outro:\n1. Intro — you meet Keith, the farm supervisor, who welcomes you to \"Green Skies Aquaponic Farming\" and asks about your background\n2. Aquaponics Concept — a short explainer on how plants and fish work together in a sustainable aquaponics system\n3. General Intro — Keith walks you through the daily routine: outdoor work, weather, early starts, teamwork vs solo tasks, tidiness\n4. Plants — caring for plants that filter and oxygenate the system's water\n5. Fish — fish care tasks\n6. Harvesting — harvesting tasks and outcomes\n\nAfter the Intro, you land on a navigation screen with six buttons for each section — play them in any order, and a green tick marks completion (you can replay sections; data is re-collected each time). Throughout, you make choices and respond to slider questions (e.g. \"How much would you enjoy working outside all day?\") — these aren't right/wrong questions, they're capturing your authentic preferences and reactions. Once all six sections are ticked, an End Game button appears, generating your in-game capability report."},
+  zh:{kw:["農場遊戲","怎麼玩","遊戲玩法","green skies遊戲","魚菜共生遊戲","keith","第一個遊戲","現代農業遊戲","农场游戏","怎么玩","游戏玩法","鱼菜共生游戏","现代农业游戏"],
+    q:"《農場遊戲》要怎麼玩？",
+    a:"《農場遊戲》（Farm Assistant）是 UpCareer 旗艦及目前最成熟的遊戲——以現代農業／魚菜共生為主題，並以我們的真實合作夥伴 Green Skies Hong Kong（香港青天）農場為原型。\n\n遊戲共有 6 個主要章節，加上開場及結尾：\n1. 開場——你會認識農場主管 Keith，他歡迎你來到「Green Skies 魚菜共生農場」，並詢問你的背景\n2. 魚菜共生概念——簡短介紹植物與魚類如何在可持續的魚菜共生系統中共同運作\n3. 概況介紹——Keith 會講解日常工作流程：戶外工作、天氣因素、早上開工時間、團隊與獨立任務、整潔要求\n4. 植物——照顧負責過濾及為系統供氧的植物\n5. 魚類——魚類照顧任務\n6. 收成——收成相關任務及成果\n\n開場後會進入導航畫面，六個按鈕分別代表六個章節——可自由選擇順序，完成後會出現綠色勾號（可重玩，每次都會重新收集數據）。過程中你會做出選擇及回答滑桿題（例如「你有多喜歡整天在戶外工作？」）——這些並非對錯題，而是用來捕捉你真實的偏好與反應。六個章節全部完成後，會出現「結束遊戲」按鈕，生成你的遊戲內能力報告。"}
+},
+{
+  id:"other_games", category:"cat_games",
+  en:{kw:["other games","catering game","event management game","stem game","future games","next game","catering lab","智途餐旅"],
+    q:"What other games / industry tracks are coming?",
+    a:"Beyond the Farm Game, UpCareer's platform scope covers several industry tracks:\n\n• The Catering Game (智途餐旅 / 智途餐旅共融計劃) — an F&B/hospitality track built on the Farm Game's architecture, developed with The Edible Projects as the real-world training venue. It includes a 10-lesson SEN-adapted curriculum.\n• Event Management — a planned track covering events industry skills\n• STEM — a planned track covering STEM-related vocational pathways\n\nEach track follows the same model: a gamified simulation of a real job role, mapped to the same 6-capability / 8-attitude framework, paired with a real social-enterprise training venue so the in-game experience connects to real placement opportunities."},
+  zh:{kw:["其他遊戲","餐飲遊戲","活動管理遊戲","stem遊戲","未來遊戲","下一個遊戲","智途餐旅","catering","其他游戏","餐饮游戏","活动管理游戏","stem游戏","未来游戏"],
+    q:"未來還有什麼其他遊戲／行業項目？",
+    a:"除了《農場遊戲》，UpCareer 平台的規劃涵蓋多個行業項目：\n\n• 《智途餐旅》遊戲（智途餐旅共融計劃）——以餐飲及酒店業為主題，建基於農場遊戲的架構，並與「The Edible Projects」合作作為實境培訓場地。項目包含一套 10 課時的 SEN 適配課程。\n• 活動管理——計劃中的活動行業技能項目\n• STEM——計劃中的 STEM 相關職業路徑項目\n\n每個項目均採用相同模式：以真實職位為原型的遊戲化模擬，對應相同的「6 大能力 + 8 項態度」框架，並配對真實社企作為實境培訓場地，讓遊戲體驗能直接連結至真實的職位安排機會。"}
+},
+{
+  id:"user_journey", category:"cat_games",
+  en:{kw:["user journey","journey","step by step","process","how does the program work","from game to job","full process"],
+    q:"What is the full user journey, from playing the game to getting a job?",
+    a:"The journey has seven stages:\n\n1. Gamified Assessment — play the game; the system collects authentic behavioural data\n2. Report & Analysis — receive a personal report (strengths/weaknesses, career suggestions) and a family/institution report (guidance for parents, social workers, support organisations)\n3. Virtual Training — simulated-environment courses build on strengths, address weaknesses, and practise handling unusual situations\n4. Field (Real-world) Training — based on results and preferences, users are placed at one of LoveXpress's social enterprises (e.g. Green Skies for farming, The Edible Projects for F&B) for safe, supported hands-on experience\n5. Job Matching — after successful field training, LoveXpress helps with job applications and matches users to the most suitable employer in the market\n6. Employer Training — \"Inclusive Employer Training\" workshops help employers understand neurodiversity, communication strategies, reasonable workplace adjustments, conflict resolution, and effective supervision\n7. Ongoing Support — continuous support provided to all parties as needed"},
+  zh:{kw:["用戶旅程","流程","步驟","運作流程","從遊戲到就業","完整流程","用户旅程","运作流程","完整流程"],
+    q:"從玩遊戲到找到工作，整個流程是怎樣的？",
+    a:"整個用戶旅程分為七個階段：\n\n1. 遊戲化測評——玩遊戲，系統收集真實行為數據\n2. 報告與分析——獲得個人報告（強項/弱項、職業建議）及家庭/機構報告（為家長、社工、支援機構提供指導）\n3. 線上培訓——透過模擬環境課程強化優勢、改善弱項，並練習應對突發情況\n4. 實地培訓——根據測評結果及個人偏好，被安排到愛傳遞旗下其中一家社企（例如 Green Skies 農場、The Edible Projects 餐飲）進行安全且有支援的實境體驗\n5. 職業配對——完成實地培訓後，愛傳遞協助準備求職申請，並配對市場上最適合的僱主\n6. 僱主培訓——「共融僱主培訓」工作坊，協助僱主了解神經多樣性特徵、有效溝通策略、合理職場調適、衝突解決及高效督導技巧\n7. 持續支援——按各方需要提供持續支援"}
+},
+{
+  id:"team_partners_intro", category:"cat_partners",
+  en:{kw:["team","partners","who is involved","consortium","stakeholders","who built this","behind the project"],
+    q:"Who is behind the UpCareer project?",
+    a:"UpCareer is built on a model of Domain Leadership + Assessment Methodology + Technology Implementation, with a core consortium of four organisations:\n\n• LoveXpress Foundation — SEN domain lead, frontline data and assessment design\n• Redmer Productions / RedmerU Hong Kong — gamification technology, AI system, data platform\n• Almas Insight — human capabilities / soft-skills measurement methodology\n• HKUST — AI career recommendation research (PRP00425FX)\n\nExtended partners include Green Skies Hong Kong and The Edible Projects (real-world training venues, both LoveXpress social enterprises), LEX Centre (AI modelling consultation), Rosewood Hong Kong (BluUp hospitality programme), and ALTAHK (education distribution).\n\nAsk me about any of these by name and I'll go deeper!"},
+  zh:{kw:["團隊","合作夥伴","參與機構","項目背後","誰負責","团队","合作伙伴","参与机构","项目背后","谁负责"],
+    q:"UpCareer 項目背後有哪些團隊及合作夥伴？",
+    a:"UpCareer 採用「領域領導 + 評估方法論 + 技術實施」的整合模式，核心團隊由四個機構組成：\n\n• 愛傳遞基金會 (LoveXpress Foundation)——SEN 領域主導、前線數據及評估設計\n• Redmer Productions / RedmerU Hong Kong——遊戲化技術、AI 系統、數據平台\n• Almas Insight——人力能力／軟技能量度方法論\n• 香港科技大學 (HKUST)——AI 職涯推薦研究（PRP00425FX）\n\n延伸合作夥伴包括：Green Skies Hong Kong 及 The Edible Projects（均為愛傳遞旗下社企，提供實境培訓場地）、LEX Centre（AI 模型建構顧問）、香港瑰麗酒店 Rosewood Hong Kong（BluUp 酒店業計劃）以及扶學科技協進會 ALTAHK（教育分銷夥伴）。\n\n歡迎直接問我任何一個機構的名稱，我可以為你進一步介紹！"}
+},
+{
+  id:"redmeru_hk", category:"cat_partners",
+  en:{kw:["redmeru","redmeru hong kong","redmeru hk","kevin chan","project owner"],
+    q:"What is RedmerU Hong Kong Limited?",
+    a:"RedmerU Hong Kong Limited is the Hong Kong operating entity for the UpCareer project, based in San Po Kong, Hong Kong. It is led by Kevin Chan, Managing Director, who is also the Project Owner of the PRP project (PRP00425FX) — the co-research collaboration with HKUST funded under Hong Kong's ITC Partnership Research Programme (HKICT PRP scheme).\n\nRedmerU Hong Kong coordinates the overall UpCareer consortium: managing the Farm Game's development, applying for relevant government and innovation funding (e.g. the ITC PRP scheme, HKEX Community Project Funding Scheme), and acting as the local face of Redmer Productions' technology in Hong Kong."},
+  zh:{kw:["redmeru","redmeru hong kong","redmeru香港","陳sir","kevin chan","項目owner","redmeru香港有限公司"],
+    q:"RedmerU Hong Kong Limited 是什麼？",
+    a:"RedmerU Hong Kong Limited 是 UpCareer 項目在香港的營運主體，總部位於香港新蒲崗。公司由董事總經理 Kevin Chan 領導，他同時是 PRP 項目（PRP00425FX）的項目owner——即與香港科技大學合作的共同研究項目，由香港創新科技署 HKICT PRP 計劃資助。\n\nRedmerU Hong Kong 負責協調整個 UpCareer 團隊：管理《農場遊戲》的開發、申請相關政府及創新資助（例如 ITC PRP 計劃、香港交易所社區項目資助計劃），並作為 Redmer Productions 技術在香港的本地代表。"}
+},
+{
+  id:"redmer_productions", category:"cat_partners",
+  en:{kw:["redmer productions","blade","katana","aj remder","gamification company","redmer productions llc"],
+    q:"What is Redmer Productions LLC?",
+    a:"Redmer Productions is a white-label SaaS company headquartered in the United States, founded in 2009, specialising in gamification technology for assessment, training, and certification. Its two proprietary platforms — B.L.A.D.E. (Breakthrough Learning Analytics Development Engine) and K.A.T.A.N.A. (Knowledge Assessment Training Advance Narrative Application) — currently serve over 150 institutions across academia, healthcare, enterprise, and government.\n\nIts technology is in active use across the US: partnered with ~100 universities globally for gamified curriculum assessment and capability profiling; working with US medical schools, hospitals and clinics on clinical simulations and professional certification; helping large enterprises and government agencies with candidate screening and workforce optimisation; and developing vocational skills training applications for neurodiverse individuals with medical institutions.\n\nWithin UpCareer, Redmer Productions designs and builds the gamified assessment experience (Gamulation), develops the AI analytics engine, creates the data dashboard and reporting system, and ensures the platform is scalable beyond Hong Kong. AJ Remder leads the technical side for the B.L.A.D.E. and K.A.T.A.N.A. engines."},
+  zh:{kw:["redmer productions","blade","katana","aj remder","遊戲化公司","redmer productions llc","游戏化公司"],
+    q:"Redmer Productions LLC 是什麼公司？",
+    a:"Redmer Productions 是一家總部位於美國的白標 SaaS 公司，成立於 2009 年，專注於評估、培訓及認證的遊戲化技術。其兩個自家平台——B.L.A.D.E.（Breakthrough Learning Analytics Development Engine）及 K.A.T.A.N.A.（Knowledge Assessment Training Advance Narrative Application）——目前服務超過 150 個學術、醫療、企業及政府機構。\n\n其技術已廣泛應用於美國各領域：與全球約 100 所大學合作，提供遊戲化課程評估及能力剖析；與美國醫學院、醫院及診所合作進行臨床模擬及專業資格認證；協助大型企業及政府機構進行人才篩選及人力優化；並與醫療機構合作，為神經多樣性人士開發職業技能培訓應用。\n\n在 UpCareer 項目中，Redmer Productions 負責設計及建構遊戲化測評體驗（Gamulation）、開發 AI 分析引擎、建立數據儀表板及報告系統，並確保平台具備拓展至香港以外市場的能力。AJ Remder 為 B.L.A.D.E. 及 K.A.T.A.N.A. 引擎的技術負責人。"}
+},
+{
+  id:"almas", category:"cat_partners",
+  en:{kw:["almas insight","almas","soft skills","human capabilities","nsf","aptitude assessment","patent"],
+    q:"What is Almas Insight?",
+    a:"Almas Insight is a technology company specialising in Human Capabilities Management, supported by nearly a decade of research funded by the US National Science Foundation (NSF). It is dedicated to making the measurement of human soft skills scientific, objective and scalable — helping organisations build teams that can genuinely thrive alongside AI. Its clients include major US healthcare organisations, national retailers, and telecommunications companies.\n\nThrough its immersive AI Aptitude Assessment — combining contextual video, situational simulations, and cognitive tests — Almas Insight measures soft skills precisely and translates results into actionable talent insights.\n\nWithin UpCareer, Almas Insight provides the methodological architecture for the assessment framework (ensuring scientific reliability and validity), designs the soft-skills measurement model, helps translate results into Capability Profiles, and enhances applicability across diverse talent profiles for future market expansion. Almas Insight's underlying methodology is also the subject of a US patent application (No. 18/379,122, \"Work Profile Alignment\")."},
+  zh:{kw:["almas insight","almas","軟技能","人力能力","nsf","aptitude assessment","專利","软技能","专利"],
+    q:"Almas Insight 是什麼機構？",
+    a:"Almas Insight 是一家專注於「人力能力管理」的科技公司，背後有近十年由美國國家科學基金會 (NSF) 資助的突破性研究支持。公司致力於將軟技能的量度變得科學化、客觀化及可規模化——協助機構建立能與 AI 共同成長的團隊。其客戶包括美國主要醫療機構、全國性零售商及電訊公司。\n\n透過其沉浸式「AI 能力評估」(AI Aptitude Assessment)——結合情境影片、情景模擬及認知測試——Almas Insight 能精確量度軟技能，並將結果轉化為可行的人才洞察。\n\n在 UpCareer 項目中，Almas Insight 提供評估框架的方法論架構（確保科學上的可靠性及效度）、設計軟技能量度模型、協助將結果轉化為能力檔案，並提升框架在不同人才背景下的適用性，為未來市場拓展奠定基礎。Almas Insight 的核心方法論亦為一項美國專利申請（編號 18/379,122，「Work Profile Alignment」）的基礎。"}
+},
+{
+  id:"lovexpress", category:"cat_partners",
+  en:{kw:["lovexpress","愛傳遞","love express","kitty poon","sen domain lead","frontline data"],
+    q:"What is LoveXpress Foundation?",
+    a:"LoveXpress Foundation (愛傳遞慈善機構) is a Hong Kong-based non-profit with deep roots in social services for neurodiverse individuals, particularly those on the autism spectrum. Founded by Kitty Poon, its work spans family support, child development, vocational training, and employment matching. It operates three social enterprises providing hands-on vocational training in hospitality/food service (The Edible Projects), modern aquaponic farming (Green Skies), and events management.\n\nAs UpCareer's SEN Domain Lead, LoveXpress's contributions include:\n• Over a decade of frontline service data — records for 500+ service users, including ~100 detailed successful employment cases, a foundational dataset for the AI model\n• Leading the design of the competency assessment framework, ensuring it reflects real workplace challenges and strengths\n• Coordinating the first cohort of launch partners and users for pilot validation\n• Acting as the industry bridge, connecting users to schools, training centres and employers through established relationships\n\nWebsite: lovexpress.org"},
+  zh:{kw:["lovexpress","愛傳遞","愛傳遞基金會","kitty poon","邝小姐","sen領域主導","前線數據","爱传递","爱传递基金会","邝小姐","sen领域主导","前线数据"],
+    q:"愛傳遞基金會 (LoveXpress Foundation) 是什麼機構？",
+    a:"愛傳遞慈善機構 (LoveXpress Foundation) 是一家總部位於香港的非牟利機構，在神經多樣性人士（尤其是自閉症人士）的社會服務方面有深厚根基。由 Kitty Poon（潘小姐）創立，服務範疇涵蓋家庭支援、兒童發展、職業培訓及就業配對。機構旗下營運三家社會企業，分別在餐飲及酒店服務（The Edible Projects）、現代魚菜共生農業（Green Skies）及活動管理方面提供實境職業培訓。\n\n作為 UpCareer 的 SEN 領域主導機構，愛傳遞的主要貢獻包括：\n• 超過十年的前線服務數據——記錄超過 500 名服務使用者，包括約 100 個詳細的成功就業案例，為 AI 模型提供基礎數據\n• 主導設計能力評估框架，確保框架真實反映職場挑戰與強項\n• 協調首批啟動夥伴及使用者，進行試點驗證\n• 作為行業橋樑，透過既有關係網絡將使用者連結至學校、培訓機構及僱主\n\n網站：lovexpress.org"}
+},
+{
+  id:"green_skies", category:"cat_partners",
+  en:{kw:["green skies","green skies hong kong","aquaponic farm","csa","phoebe fung","real farm"],
+    q:"What is Green Skies Hong Kong?",
+    a:"Green Skies (Green Skies Company Limited) is an aquaponic farming social enterprise under LoveXpress, led by Executive Director Phoebe Fung. It promotes the concept of Community Supported Agriculture (CSA) to support employment for autistic youth and inclusive education, and promotes green living through education, practice, and resource integration — building sustainable farming in the community.\n\nGreen Skies is the real-world site The Farm Game is modelled on — its aquaponics operation (where plants and fish work together in one sustainable system) is the basis for the game's setting, and the in-game supervisor \"Keith\" represents the kind of hands-on mentorship Green Skies provides. Green Skies has formally written in support of the UpCareer/HKUST AI research project, noting that combining its field experience with HKUST's AI capabilities can create a transformative solution for SEN career development."},
+  zh:{kw:["green skies","green skies hong kong","魚菜共生農場","csa","phoebe fung","真實農場","青天","鱼菜共生农场","真实农场"],
+    q:"Green Skies Hong Kong 是什麼機構？",
+    a:"Green Skies（Green Skies Company Limited）是愛傳遞旗下的魚菜共生農業社會企業，由執行董事 Phoebe Fung 領導。機構推動「社區支持農業」(Community Supported Agriculture, CSA) 概念，支援自閉症青年就業及共融教育，並透過教育、實踐及資源整合推廣綠色生活，於社區建立可持續農業。\n\nGreen Skies 是《農場遊戲》的真實原型——其魚菜共生系統（植物與魚類在同一可持續系統中共同運作）正是遊戲場景的基礎，而遊戲中的主管角色「Keith」亦代表 Green Skies 所提供的實地指導模式。Green Skies 曾正式發函支持 UpCareer 與香港科技大學的 AI 研究項目，並指出結合其實地經驗與科大的 AI 能力，能為 SEN 人士的職涯發展帶來變革性的解決方案。"}
+},
+{
+  id:"edible_projects", category:"cat_partners",
+  en:{kw:["edible projects","the edible projects","t.e.p.","stefanie chin","catering training venue","restaurant social enterprise"],
+    q:"What is The Edible Projects (T.E.P.)?",
+    a:"The Edible Projects (T.E.P.) is a social enterprise restaurant under LoveXpress, led by Director Stefanie Chin. It's driven to creating a brighter future for autistic youths — through a combination of community service and local culture, it provides job opportunities for autistic youths, trains their communication skills, and prepares them for the hospitality industry.\n\nT.E.P. is the real-world training venue for UpCareer's upcoming Catering Game (智途餐旅), serving the same role for the F&B track that Green Skies serves for the Farm Game. T.E.P. has formally written in support of the UpCareer/HKUST AI research project, believing the combination of its frontline experience with HKUST's AI capabilities can significantly improve career development outcomes for SEN individuals."},
+  zh:{kw:["edible projects","the edible projects","t.e.p.","stefanie chin","餐飲訓練場地","餐廳社企","餐饮训练场地","餐厅社企"],
+    q:"The Edible Projects (T.E.P.) 是什麼機構？",
+    a:"The Edible Projects (T.E.P.) 是愛傳遞旗下的餐廳社會企業，由總監 Stefanie Chin 領導。機構致力為自閉症青年創造更美好的未來——透過社區服務與本地文化的結合，為自閉症青年提供工作機會、訓練其溝通技巧，並為他們投身餐飲及酒店業作好準備。\n\nT.E.P. 是 UpCareer 即將推出的《智途餐旅》遊戲的真實實境培訓場地，在餐飲業項目中扮演的角色，相當於 Green Skies 在農場遊戲中的角色。T.E.P. 曾正式發函支持 UpCareer 與香港科技大學的 AI 研究項目，認為結合其前線經驗與科大的 AI 能力，能大幅改善 SEN 人士的職涯發展成效。"}
+},
+{
+  id:"lex_centre", category:"cat_partners",
+  en:{kw:["lex centre","lex","renita kwong","family support centre","dataset consultation","力致"],
+    q:"What is LEX Centre and how do they contribute?",
+    a:"LEX Centre (力致家庭支援及培訓中心), based in Wanchai, Hong Kong, is a family-centric support and training centre for SEN families, led by General Manager Renita Kwong. LEX Centre provides expert consultation to UpCareer's AI modelling under a 24-month engagement, covering:\n\n1. Dataset Construction & Structuring — reviewing and improving the proposed job dataset structure, identifying gaps versus real-life vocational training and job matching practices\n2. Methodology Alignment — integrating established autism vocational training methodologies into the dataset framework, and assessing whether the AI model effectively supports career recommendations\n3. Job Matching Process Enhancement — evaluating existing job matching workflows and recommending AI-driven optimisations\n4. Ongoing Implementation & Insights — actively testing and validating the AI model's performance with real-world client cases, and feeding back insights for continuous improvement\n\nThis consultation directly supports the PRP00425FX research programme with HKUST."},
+  zh:{kw:["lex centre","lex","renita kwong","家庭支援中心","數據集顧問","力致","数据集顾问"],
+    q:"LEX Centre 是什麼機構？在項目中擔當什麼角色？",
+    a:"LEX Centre（力致家庭支援及培訓中心）位於香港灣仔，是一家以家庭為本的 SEN 家庭支援及培訓中心，由總經理 Renita Kwong 領導。LEX Centre 為 UpCareer 的 AI 模型建構提供專業顧問服務，為期 24 個月，涵蓋以下範疇：\n\n1. 數據集建構與結構設計——檢視並改善職位數據集的建議結構，並對比真實職業培訓及配對實務找出差距\n2. 方法論整合——將既有的自閉症職業培訓方法論整合至數據框架，並評估 AI 模型是否能有效支援職涯推薦\n3. 職位配對流程優化——評估現有配對流程，並建議以 AI 技術優化的方案\n4. 持續實施與洞察——以真實客戶案例積極測試及驗證 AI 模型表現，並提供反饋以持續改進\n\n此顧問合作直接支援與香港科技大學合作的 PRP00425FX 研究項目。"}
+},
+{
+  id:"hkust", category:"cat_partners",
+  en:{kw:["hkust","raymond wong","prp","prp00425fx","research partner","university partner","ictc","hkict"],
+    q:"What is HKUST's role in UpCareer? What is the PRP project?",
+    a:"The Hong Kong University of Science and Technology (HKUST), through Prof. Raymond Chi-Wing Wong's team in the Department of Computer Science and Engineering, is UpCareer's AI research partner — co-developing a dedicated AI career recommendation system for individuals with Special Educational Needs (SEN).\n\nThis collaboration is formalised as the PRP project (PRP00425FX) — \"AI-Driven Career Path Recommendation for SEN Individuals\" — funded under Hong Kong's Innovation and Technology Commission (ITC) Partnership Research Programme (HKICT PRP scheme). HKUST's research forms the academic backbone of the entire project: it's the mechanism through which UpCareer's accuracy improves continuously over the long term, particularly through the Outcome Feedback Loop that tracks employment status and career satisfaction over time."},
+  zh:{kw:["hkust","香港科技大學","黃志榮","raymond wong","prp","prp00425fx","研究夥伴","大學夥伴","ictc","hkict","香港科技大学","黄志荣","研究伙伴","大学伙伴"],
+    q:"香港科技大學在 UpCareer 中擔當什麼角色？PRP 項目是什麼？",
+    a:"香港科技大學（HKUST）透過計算機科學及工程學系黃志榮教授的團隊，是 UpCareer 的 AI 研究夥伴——共同研發一套專為特殊教育需要 (SEN) 人士而設的 AI 職涯推薦系統。\n\n這項合作正式名為「PRP 項目」(PRP00425FX)——「AI 驅動的 SEN 人士職涯路徑推薦系統」——由香港創新科技署 (ITC) 的「夥伴研究計劃」(HKICT PRP 計劃) 資助。科大的研究是整個項目的學術支柱：透過追蹤就業狀況及職涯滿意度的「成效反饋循環」，這是 UpCareer 準確度能夠長期持續提升的關鍵機制。"}
+},
+{
+  id:"rosewood", category:"cat_partners",
+  en:{kw:["rosewood","rosewood hong kong","bluup","bluhouse","blulunch","hospitality programme"],
+    q:"What is the Rosewood Hong Kong partnership?",
+    a:"Rosewood Hong Kong is a flagship project partner advancing inclusive employment in the hospitality and F&B industry:\n\n• BluUp Upskilling Programme — LoveXpress and Rosewood Hong Kong launched a 5-month internship programme at BluHouse, tailor-made for autistic youth, providing hands-on F&B service experience and mentorship, leading to multiple full-time job offers\n• BluLunch — programme graduates serve a three-course lunch every Tuesday at BluHouse, building practical service experience, skills and confidence in a friendly, encouraging environment\n• Upcycled Candle-Making — in partnership with BeCandle, autistic youth make candles from upcycled materials, gaining production experience while supporting LoveXpress's wider service programmes\n\nThis partnership has validated the practical viability of UpCareer's approach, giving participants valuable skills and career pathways in a respected, high-profile hospitality setting. A second proposal (covering housekeeping, porterage, concierge and room service) is in development."},
+  zh:{kw:["rosewood","香港瑰麗酒店","bluup","bluhouse","blulunch","酒店業計劃","瑰丽酒店","酒店业计划"],
+    q:"與香港瑰麗酒店 (Rosewood) 的合作是什麼？",
+    a:"香港瑰麗酒店是推動餐飲及酒店業共融就業的重點項目合作夥伴：\n\n• BluUp 技能提升計劃——愛傳遞與香港瑰麗酒店合作，於 BluHouse 推出為期五個月的實習計劃，專為自閉症青年量身打造，提供實際餐飲服務經驗及指導，並促成多位全職就業機會\n• BluLunch 餐飲體驗——畢業學員每週二於 BluHouse 提供三道菜午餐服務，在友善且鼓勵的環境中累積實際服務經驗、提升專業技能與自信\n• 升級再造蠟燭計劃——與 BeCandle 合作，自閉症青年運用升級再造材料製作蠟燭，累積製作經驗，同時支持愛傳遞其他服務計劃\n\n此合作驗證了 UpCareer 方案的實用性，讓參與者在備受推崇的高知名度酒店環境中獲得寶貴技能及職涯發展機會。第二份合作建議書（涵蓋房務、行李服務、禮賓及客房服務）正在籌備中。"}
+},
+{
+  id:"altahk", category:"cat_partners",
+  en:{kw:["altahk","扶學科技協進會","education distribution","distribution partner","edtech association"],
+    q:"What is ALTAHK and how do they help distribute UpCareer?",
+    a:"ALTAHK (扶學科技協進會) is a non-profit association dedicated to advancing education technology in Hong Kong. Its mission is to connect traditional education with modern technology to improve learning outcomes, achieved through professional development, research, advocacy, and building communities of educators and technologists.\n\nAs UpCareer's distribution partner, ALTAHK leverages its strong network to promote and distribute the UpCareer platform. Key goals include: expanding reach by introducing UpCareer to a broad audience in the education sector; collaborative development tailored to Hong Kong education's real needs; and joint workshops and events showcasing AI applications in career development. This partnership perfectly aligns with ALTAHK's mission of integrating technology into education."},
+  zh:{kw:["altahk","扶學科技協進會","教育分銷","分銷夥伴","教育科技協會","教育分销","分销伙伴","教育科技协会"],
+    q:"ALTAHK 是什麼機構？如何協助 UpCareer 拓展？",
+    a:"扶學科技協進會 (ALTAHK) 是一個致力推動香港教育科技發展的非牟利組織，其使命是連結傳統教育與現代科技，提升學習成果——透過專業發展、研究、倡導，以及建立教育工作者與科技專家的社群來實現。\n\n作為 UpCareer 的分銷合作夥伴，ALTAHK 將充分發揮其強大網絡優勢，推廣並分銷 UpCareer 平台。關鍵目標包括：透過 ALTAHK 的網絡將 UpCareer 介紹給教育領域的廣泛受眾；根據香港教育界的實際需求進行協作開發；以及合辦工作坊及活動，展示 AI 在職涯發展中的應用。此合作完美契合 ALTAHK 將科技融入教育的使命。"}
+},
+{
+  id:"social_impact", category:"cat_impact",
+  en:{kw:["social impact","dei","diversity equity inclusion","impact","why does this matter to society"],
+    q:"What social impact is UpCareer aiming for?",
+    a:"UpCareer's social impact operates at three levels — Individual, Organisation, and Society — framed around Diversity, Equity & Inclusion (DEI):\n\n• Diversity — actively promoting a diverse workforce that represents different talents, focusing on the unique strengths of neurodiverse individuals\n• Equity — providing tailored support to neurodiverse youth so they have equal access to career development opportunities and fair competition\n• Inclusion — building an inclusive environment that values and leverages their strengths and contributions throughout training and job matching\n\nAt the individual level: encouraging neurodiverse people, helping them realise their potential and find careers matching their unique strengths, and closing the employment/underemployment gap.\nAt the organisation level: promoting more inclusive workplace cultures, improving DEI metrics and belonging, helping organisations discover underutilised neurodiverse talent, boosting CSR/brand reputation, improving retention and productivity, reducing the cost of mismatched hires, and (via UpCareer's expertise) supporting training programmes beyond the local market."},
+  zh:{kw:["社會影響","dei","多元共融","影響力","為何重要","社会影响","多元共融","影响力","为何重要"],
+    q:"UpCareer 致力達成什麼社會影響？",
+    a:"UpCareer 的社會影響分為三個層面——個人、機構、社會——並以多元、公平與共融 (DEI) 為框架：\n\n• 多元 (Diversity)——積極推動代表不同才能的多元化職場，聚焦神經多樣性人士的獨特優勢\n• 公平 (Equity)——為神經多樣性青年提供量身定制的支援，確保他們能平等獲得職業發展機會及公平競爭\n• 共融 (Inclusion)——在培訓及職位配對過程中，建立重視並發揮其優勢與貢獻的包容環境\n\n個人層面：鼓勵神經多樣性人士，協助他們發揮潛能、找到符合獨特優勢的理想職業，並縮小就業／低就業差距。\n機構層面：推動更具包容性的職場文化，提升 DEI 表現及員工歸屬感，協助機構發掘尚未被善用的神經多樣性人才，提升企業社會責任形象及品牌聲譽，提高工作滿意度與留任率，減少職位錯配的人力及培訓成本，並借助 UpCareer 的專業知識拓展本地以外市場的培訓機會。"}
+},
+{
+  id:"contact", category:"cat_contact",
+  en:{kw:["contact","get in touch","email","phone","reach out","get involved","invest","how to invest","website"],
+    q:"How can I get in touch or get involved?",
+    a:"For UpCareer project enquiries (partnerships, investment, media, general questions):\n📧 inquiries@redmeru.com\n📞 (852) 2896 0323\n\nUseful links:\n• redmerproductions.com\n• almasinsight.com\n• lovexpress.org\n\nIf your question is about personal SEN/autism support, assessments, or vocational training advice for an individual, please reach out to LoveXpress directly — they're the right team for that, and I'm not able to provide that kind of guidance."},
+  zh:{kw:["聯絡","聯絡方法","電郵","電話","查詢","參與","投資","如何投資","網站","联络","联络方法","电邮","电话","查询","参与","投资","如何投资","网站"],
+    q:"如何聯絡你們或參與 UpCareer 項目？",
+    a:"如有 UpCareer 項目相關查詢（合作、投資、媒體、一般問題）：\n📧 inquiries@redmeru.com\n📞 (852) 2896 0323\n\n相關連結：\n• redmerproductions.com\n• almasinsight.com\n• lovexpress.org\n\n如你的問題涉及個人 SEN／自閉症支援、評估或職業培訓建議，請直接聯絡愛傳遞 (LoveXpress)——他們是處理這類查詢的合適團隊，而我無法提供這方面的指導。"}
+}
+];
+
+const CATEGORY_LABELS = {
+  en: {cat_about:"About UpCareer", cat_tech:"Gamification & AI", cat_framework:"Assessment Framework", cat_games:"The Games", cat_partners:"Team & Partners", cat_impact:"Social Impact", cat_contact:"Get Involved"},
+  hant: {cat_about:"關於 UpCareer", cat_tech:"遊戲化與 AI", cat_framework:"評估框架", cat_games:"我們的遊戲", cat_partners:"團隊與合作夥伴", cat_impact:"社會影響", cat_contact:"聯絡我們"}
+};
+CATEGORY_LABELS.hans = CATEGORY_LABELS.hant;
+
+// ---------- State ----------
+let currentLang = 'en'; // 'en' | 'hant' | 'hans'
+
+// ---------- Helpers ----------
+function zhKey(lang){ return (lang === 'en') ? 'en' : 'zh'; }
+
+function getTopicQ(topic, lang){
+  const t = topic[zhKey(lang)];
+  return lang === 'hans' ? toSimplified(t.q) : t.q;
+}
+function getTopicA(topic, lang){
+  const t = topic[zhKey(lang)];
+  return lang === 'hans' ? toSimplified(t.a) : t.a;
+}
+function getCatLabel(catId, lang){
+  return CATEGORY_LABELS[lang] ? (lang==='hans' ? toSimplified(CATEGORY_LABELS.hant[catId]) : CATEGORY_LABELS[lang][catId]) : catId;
+}
+// Converts any UI string (sourced from UI.hant) to Simplified when currentLang is 'hans'
+function uiText(str){
+  return (currentLang === 'hans') ? toSimplified(str) : str;
+}
+
+// ---------- Rendering ----------
+const chatEl = document.getElementById('chat');
+
+function addMessage(text, sender){
+  const div = document.createElement('div');
+  div.className = 'msg ' + sender;
+  div.textContent = text;
+  chatEl.appendChild(div);
+  scrollToBottom();
+  return div;
+}
+
+function addChips(items, onClick, altClass){
+  const wrap = document.createElement('div');
+  wrap.className = 'chips';
+  items.forEach(item => {
+    const b = document.createElement('button');
+    b.className = 'chip' + (altClass ? ' '+altClass : '');
+    b.textContent = item.label;
+    b.onclick = () => onClick(item);
+    wrap.appendChild(b);
+  });
+  chatEl.appendChild(wrap);
+  scrollToBottom();
+  return wrap;
+}
+
+function scrollToBottom(){
+  chatEl.scrollTop = chatEl.scrollHeight;
+}
+
+function showMainMenu(){
+  const ui = UI[currentLang];
+  const items = ui.categories.map(c => ({label:uiText(c.label), id:c.id}));
+  addChips(items, (item) => {
+    addMessage(item.label, 'user');
+    showCategoryTopics(item.id);
+  });
+}
+
+function showCategoryTopics(catId){
+  const ui = UI[currentLang];
+  const topics = TOPICS.filter(t => t.category === catId);
+  addMessage(uiText(ui.moreInCat), 'bot');
+  const items = topics.map(t => ({label: getTopicQ(t, currentLang), id: t.id}));
+  items.push({label: uiText(ui.backToMenu), id: '__back__'});
+  addChips(items, (item) => {
+    if(item.id === '__back__'){
+      addMessage(item.label, 'user');
+      addMessage(uiText(ui.chooseTopic), 'bot');
+      showMainMenu();
+      return;
+    }
+    addMessage(item.label, 'user');
+    answerTopic(item.id);
+  });
+}
+
+function answerTopic(topicId){
+  const topic = TOPICS.find(t => t.id === topicId);
+  if(!topic) return;
+  addMessage(getTopicA(topic, currentLang), 'bot');
+  // suggest related topics from same category
+  const ui = UI[currentLang];
+  const related = TOPICS.filter(t => t.category === topic.category && t.id !== topic.id).slice(0,3);
+  const items = related.map(t => ({label:getTopicQ(t, currentLang), id:t.id}));
+  items.push({label: uiText(ui.backToMenu), id:'__back__'});
+  addChips(items, (item) => {
+    if(item.id === '__back__'){
+      addMessage(item.label, 'user');
+      addMessage(uiText(ui.chooseTopic), 'bot');
+      showMainMenu();
+      return;
+    }
+    addMessage(item.label, 'user');
+    answerTopic(item.id);
+  });
+}
+
+function showFallback(){
+  const ui = UI[currentLang];
+  const text = (currentLang === 'hans') ? toSimplified(ui.fallback) : ui.fallback;
+  addMessage(text, 'bot');
+  const lxLabel = (currentLang === 'hans') ? toSimplified(ui.talkToLoveXpress) : ui.talkToLoveXpress;
+  const lxLink = (currentLang === 'hans') ? toSimplified(ui.lxLink) : ui.lxLink;
+  addChips([{label:lxLabel, id:'__lx__'}], () => {
+    addMessage(lxLink, 'bot');
+  }, 'alt');
+  showMainMenu();
+}
+
+// ---------- Matching ----------
+function normalize(text, lang){
+  let t = text.trim().toLowerCase();
+  if(lang !== 'en' && currentLang === 'hans' && s2tConverter){
+    // convert simplified user input to traditional for matching against zh keyword lists
+    try { t = s2tConverter(t); } catch(e){}
+  }
+  return t;
+}
+
+function findBestTopic(userText){
+  const lang = currentLang;
+  const key = zhKey(lang);
+  const norm = normalize(userText, lang);
+  if(!norm) return null;
+
+  let best = null, bestScore = 0;
+  TOPICS.forEach(topic => {
+    const kws = topic[key].kw;
+    let score = 0;
+    kws.forEach(kw => {
+      const k = kw.toLowerCase();
+      if(norm.includes(k)) score += k.length; // longer/more specific matches score higher
+    });
+    if(score > bestScore){ bestScore = score; best = topic; }
+  });
+  return best;
+}
+
+// ---------- Input handling ----------
+function handleUserInput(){
+  const input = document.getElementById('userInput');
+  const text = input.value.trim();
+  if(!text) return;
+  addMessage(text, 'user');
+  input.value = '';
+
+  const topic = findBestTopic(text);
+  if(topic){
+    answerTopic(topic.id);
+  } else {
+    showFallback();
+  }
+}
+
+document.getElementById('sendBtn').onclick = handleUserInput;
+document.getElementById('userInput').addEventListener('keydown', (e) => {
+  if(e.key === 'Enter') handleUserInput();
+});
+
+// ---------- Language switching ----------
+document.querySelectorAll('.lang-switch button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.lang-switch button').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentLang = btn.dataset.lang;
+    applyLangUI();
+    chatEl.innerHTML = '';
+    init();
+  });
+});
+
+function applyLangUI(){
+  const ui = UI[currentLang];
+  const title = (currentLang === 'hans') ? toSimplified(ui.title) : ui.title;
+  const tagline = (currentLang === 'hans') ? toSimplified(ui.tagline) : ui.tagline;
+  const placeholder = (currentLang === 'hans') ? toSimplified(ui.placeholder) : ui.placeholder;
+  const disclaimer = (currentLang === 'hans') ? toSimplified(ui.disclaimer) : ui.disclaimer;
+  document.getElementById('brandTitle').textContent = title;
+  document.getElementById('brandTagline').textContent = tagline;
+  document.getElementById('userInput').placeholder = placeholder;
+  document.getElementById('disclaimer').textContent = disclaimer;
+  document.documentElement.lang = (currentLang === 'en') ? 'en' : (currentLang === 'hant' ? 'zh-Hant' : 'zh-Hans');
+}
+
+// ---------- Init ----------
+function init(){
+  const ui = UI[currentLang];
+  const greeting = (currentLang === 'hans') ? toSimplified(ui.greeting) : ui.greeting;
+  addMessage(greeting, 'bot');
+  showMainMenu();
+}
+
+applyLangUI();
+init();
+</script>
+</body>
+</html>
